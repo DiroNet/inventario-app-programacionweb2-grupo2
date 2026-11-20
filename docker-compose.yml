@@ -1,0 +1,47 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: inventario-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
+      MYSQL_DATABASE: inventario_db
+      MYSQL_USER: inventario
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-inventario123}
+      TZ: America/Bogota
+    ports:
+      - "3307:3306"   # 3307 en tu PC para no chocar con un MySQL local
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root123}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  backend:
+    build: ./backend
+    container_name: inventario-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: mysql+pymysql://inventario:${MYSQL_PASSWORD:-inventario123}@db:3306/inventario_db
+      JWT_SECRET: ${JWT_SECRET:-cambia-esta-clave-en-produccion}
+      IVA: "0.19"
+      CORS_ORIGINS: http://localhost:3000,http://localhost:5173
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: inventario-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  db_data:
